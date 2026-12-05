@@ -1,6 +1,6 @@
 ---
 name: blender-automotive-studio
-description: Build or refine Blender studio scenes for cars and other vehicles, from an existing mesh or scene to lit stills, automotive detail shots, turntables, or edited films. Use for 汽车棚拍、车漆与灯组特写、车辆产品短片, including work based on the Chiron case study.
+description: Build or refine Blender studio scenes for cars and other vehicles, produce lit stills and films, or audit rendered PNG sequences with optional Grok triage. Use for 汽车棚拍、灯组特写、车辆产品短片、渲染续算与坏帧检查, including work based on the Chiron case study.
 ---
 
 # Blender 汽车棚拍
@@ -33,3 +33,5 @@ blender --background --disable-autoexec input.blend --python-exit-code 1 --pytho
 ```text
 python scripts/check_frames.py renders --first 1 --last 600 --prefix shot_ --width 1920 --height 1080
 ```
+
+用户需要把检查结果整理成返工计划时，打开 [Grok 渲染质检](references/grok-render-qc.md)。先以本地扫描结果为准，再结合镜头表和复检记录生成建议。需要离线交付时，可以生成提示词，让用户在 Grok 网页端使用。已有可用 API 密钥且用户要求调用 Grok 时，可以直接走 API。以用户授权的数据为限调用外部服务。
