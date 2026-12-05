@@ -1,0 +1,11 @@
+{
+  "fps": 30,
+  "shots": [
+    { "name": "开场扫光", "first_frame": 1, "last_frame": 90 },
+    { "name": "轮毂特写", "first_frame": 91, "last_frame": 165 },
+    { "name": "车头灯组", "first_frame": 166, "last_frame": 300 },
+    { "name": "车身侧面", "first_frame": 301, "last_frame": 390 },
+    { "name": "低机位车尾", "first_frame": 391, "last_frame": 465 },
+    { "name": "整车拉远", "first_frame": 466, "last_frame": 600 }
+  ]
+}

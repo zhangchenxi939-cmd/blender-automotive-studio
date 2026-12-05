@@ -1,0 +1,17 @@
+{
+  "first_frame": 1,
+  "last_frame": 600,
+  "valid_frames": 599,
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "missing_frames": [],
+  "invalid_frames": [
+    {
+      "frame": 173,
+      "code": "truncated_png",
+      "message": "truncated PNG"
+    }
+  ]
+}

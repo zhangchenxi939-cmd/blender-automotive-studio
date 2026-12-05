@@ -1,0 +1,11 @@
+{
+  "first_frame": 1,
+  "last_frame": 600,
+  "valid_frames": 600,
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "missing_frames": [],
+  "invalid_frames": []
+}
