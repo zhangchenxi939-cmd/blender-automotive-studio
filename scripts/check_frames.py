@@ -1,33 +1,40 @@
 """Check a numbered PNG render sequence for gaps, corruption, and size changes."""
 
 import argparse
+import json
 from pathlib import Path
 import struct
 import zlib
 
 
+class FrameIssue(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def read_exact(stream, length):
     chunk = stream.read(length)
     if len(chunk) != length:
-        raise ValueError("truncated PNG")
+        raise FrameIssue("truncated_png", "truncated PNG")
     return chunk
 
 
 def png_dimensions(path):
     with path.open("rb") as stream:
         if read_exact(stream, 8) != b"\x89PNG\r\n\x1a\n":
-            raise ValueError("invalid PNG signature")
+            raise FrameIssue("bad_signature", "invalid PNG signature")
 
         length, kind = struct.unpack(">I4s", read_exact(stream, 8))
         if (length, kind) != (13, b"IHDR"):
-            raise ValueError("missing PNG header")
+            raise FrameIssue("bad_header", "missing PNG header")
         header = read_exact(stream, length)
         width, height = struct.unpack(">II", header[:8])
         if not width or not height:
-            raise ValueError("invalid PNG dimensions")
+            raise FrameIssue("bad_dimensions", "invalid PNG dimensions")
         header_crc = struct.unpack(">I", read_exact(stream, 4))[0]
         if header_crc != zlib.crc32(header, zlib.crc32(kind)):
-            raise ValueError("invalid IHDR checksum")
+            raise FrameIssue("bad_checksum", "invalid IHDR checksum")
 
         data_seen = False
         while True:
@@ -39,13 +46,13 @@ def png_dimensions(path):
                 checksum = zlib.crc32(payload, checksum)
                 remaining -= len(payload)
             if struct.unpack(">I", read_exact(stream, 4))[0] != checksum:
-                raise ValueError(f"invalid {kind.decode('ascii', 'replace')} checksum")
+                raise FrameIssue("bad_checksum", f"invalid {kind.decode('ascii', 'replace')} checksum")
 
             if kind == b"IDAT":
                 data_seen = True
             if kind == b"IEND":
                 if length or not data_seen or stream.read(1):
-                    raise ValueError("invalid PNG end")
+                    raise FrameIssue("bad_end", "invalid PNG end")
                 return width, height
 
 
@@ -64,6 +71,14 @@ def frame_range(numbers):
     return ", ".join(runs)
 
 
+def issue_record(frame, error):
+    if isinstance(error, FrameIssue):
+        return {"frame": frame, "code": error.code, "message": str(error)}
+    # Raw OSError text can include the full local path of the input frame.
+    message = f"read failed (errno {error.errno})" if error.errno is not None else "read failed"
+    return {"frame": frame, "code": "read_error", "message": message}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -73,6 +88,7 @@ def main():
     parser.add_argument("--digits", type=int, default=4)
     parser.add_argument("--width", type=int)
     parser.add_argument("--height", type=int)
+    parser.add_argument("--json", action="store_true", help="write one JSON report to stdout")
     args = parser.parse_args()
 
     if not args.directory.is_dir():
@@ -97,12 +113,27 @@ def main():
             if dimensions is None:
                 dimensions = size
             if size != dimensions:
-                raise ValueError(f"{size[0]}x{size[1]}, expected {dimensions[0]}x{dimensions[1]}")
+                raise FrameIssue(
+                    "unexpected_dimensions",
+                    f"{size[0]}x{size[1]}, expected {dimensions[0]}x{dimensions[1]}",
+                )
             valid += 1
         except FileNotFoundError:
             missing.append(frame)
-        except (OSError, ValueError) as error:
-            invalid[frame] = str(error)
+        except (OSError, FrameIssue) as error:
+            invalid[frame] = error
+
+    if args.json:
+        resolution = {"width": dimensions[0], "height": dimensions[1]} if dimensions else None
+        print(json.dumps({
+            "first_frame": args.first,
+            "last_frame": args.last,
+            "valid_frames": valid,
+            "resolution": resolution,
+            "missing_frames": missing,
+            "invalid_frames": [issue_record(frame, error) for frame, error in invalid.items()],
+        }, indent=2))
+        return int(bool(missing or invalid))
 
     total = args.last - args.first + 1
     size_label = f" at {dimensions[0]}x{dimensions[1]}" if dimensions else ""
